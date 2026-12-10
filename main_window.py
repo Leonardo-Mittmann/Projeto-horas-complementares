@@ -252,15 +252,19 @@ class MainWindow(QMainWindow):
         self.progresso_horas.setRange(0, 120)
         self.progresso_horas.setFormat("%v / 120 horas")
         botao_atualizar = QPushButton("Atualizar")
+        botao_deletar = QPushButton("Deletar atividade selecionada")
         botao_atualizar.clicked.connect(self._atualizar_lista_atividades_aluno)
+        botao_deletar.clicked.connect(self._deletar_atividade_aluno)
         resumo.addWidget(self.rotulo_horas_validas)
         resumo.addWidget(self.progresso_horas)
         resumo.addWidget(botao_atualizar)
+        resumo.addWidget(botao_deletar)
         layout.addLayout(resumo)
 
-        self.tabela_atividades_aluno = QTableWidget(0, 7)
+        self.tabela_atividades_aluno = QTableWidget(0, 8)
         self.tabela_atividades_aluno.setHorizontalHeaderLabels(
             [
+                "ID",
                 "Categoria",
                 "Atividade",
                 "Horas comprovadas",
@@ -270,11 +274,15 @@ class MainWindow(QMainWindow):
                 "Certificado",
             ]
         )
+        self.tabela_atividades_aluno.setColumnHidden(0, True)
         self.tabela_atividades_aluno.setEditTriggers(
             QAbstractItemView.EditTrigger.NoEditTriggers
         )
         self.tabela_atividades_aluno.setSelectionBehavior(
             QAbstractItemView.SelectionBehavior.SelectRows
+        )
+        self.tabela_atividades_aluno.setSelectionMode(
+            QAbstractItemView.SelectionMode.SingleSelection
         )
         self.tabela_atividades_aluno.setAlternatingRowColors(True)
         cabecalho = self.tabela_atividades_aluno.horizontalHeader()
@@ -300,6 +308,7 @@ class MainWindow(QMainWindow):
             horas_validas = horas_por_atividade[atividade.id_atividade]
             total_horas_validas += horas_validas
             valores = (
+                str(atividade.id_atividade),
                 atividade.tipo_atividade,
                 atividade.nome_atividade,
                 f"{atividade.horas_comprovadas:.2f}",
@@ -319,6 +328,89 @@ class MainWindow(QMainWindow):
         )
         self.progresso_horas.setValue(
             min(120, int(total_horas_validas))
+        )
+
+    def _deletar_atividade_aluno(self) -> None:
+        modelo_selecao = self.tabela_atividades_aluno.selectionModel()
+        if modelo_selecao is None:
+            QMessageBox.warning(
+                self, "Lista Indisponível", "Não foi possível acessar a lista."
+            )
+            return
+
+        linhas_selecionadas = modelo_selecao.selectedRows()
+        if not linhas_selecionadas:
+            QMessageBox.warning(
+                self, "Nenhuma Atividade", "Selecione uma atividade para deletar."
+            )
+            return
+
+        linha = linhas_selecionadas[0].row()
+        item_id = self.tabela_atividades_aluno.item(linha, 0)
+        if item_id is None:
+            QMessageBox.warning(
+                self,
+                "Atividade Inválida",
+                "Não foi possível identificar a atividade selecionada.",
+            )
+            return
+
+        confirmacao = QMessageBox.question(
+            self,
+            "Confirmar Exclusão",
+            "Deseja realmente deletar esta atividade? Esta ação não pode ser desfeita.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if confirmacao != QMessageBox.StandardButton.Yes:
+            return
+
+        try:
+            deletado, caminho_comprovante = db.deletar_atividade_aluno(
+                int(item_id.text()), self.matricula_aluno
+            )
+        except RuntimeError as erro:
+            QMessageBox.critical(self, "Erro ao Deletar Atividade", str(erro))
+            return
+
+        if not deletado:
+            QMessageBox.warning(
+                self,
+                "Atividade Não Encontrada",
+                "A atividade não pertence a este aluno ou já foi removida.",
+            )
+            self._atualizar_lista_atividades_aluno()
+            return
+
+        self._atualizar_lista_atividades_aluno()
+        if caminho_comprovante:
+            try:
+                pasta_certificados = (
+                    db.obter_pasta_dados() / "certificados"
+                ).resolve()
+                arquivo_certificado = Path(caminho_comprovante).resolve()
+                arquivo_certificado.relative_to(pasta_certificados)
+                if arquivo_certificado.is_file():
+                    arquivo_certificado.unlink()
+            except ValueError:
+                QMessageBox.warning(
+                    self,
+                    "Certificado Não Removido",
+                    "A atividade foi deletada, mas o certificado está fora da "
+                    "pasta gerenciada pelo aplicativo e não foi removido.",
+                )
+                return
+            except OSError as erro:
+                QMessageBox.warning(
+                    self,
+                    "Certificado Não Removido",
+                    f"A atividade foi deletada, mas não foi possível remover "
+                    f"o certificado: {erro}",
+                )
+                return
+
+        QMessageBox.information(
+            self, "Atividade Deletada", "A atividade foi deletada com sucesso."
         )
 
     def _criar_aba_envio_atividade(self) -> QWidget:
@@ -343,11 +435,13 @@ class MainWindow(QMainWindow):
         self.campo_tipo_atividade_aluno.addItem(texto_inicial, None)
         for id_tipo, descricao in tipos_atividade:
             self.campo_tipo_atividade_aluno.addItem(descricao, id_tipo)
-        self.campo_tipo_atividade_aluno.setMinimumContentsLength(40)
+        self.campo_tipo_atividade_aluno.setMinimumContentsLength(50)
+        self.campo_tipo_atividade_aluno.setMinimumWidth(700)
+        self.campo_tipo_atividade_aluno.setMinimumHeight(46)
         lista_tipos = QListView(self.campo_tipo_atividade_aluno)
         lista_tipos.setWordWrap(True)
         lista_tipos.setTextElideMode(Qt.TextElideMode.ElideNone)
-        lista_tipos.setMinimumWidth(600)
+        lista_tipos.setMinimumWidth(700)
         self.campo_tipo_atividade_aluno.setView(lista_tipos)
         formulario.addRow("Tipo de atividade:", self.campo_tipo_atividade_aluno)
 

@@ -321,6 +321,49 @@ def listar_atividades_aluno(matricula: int) -> list[AtividadeAluno]:
     return atividades
 
 
+def deletar_atividade_aluno(
+    id_atividade: int, matricula: int
+) -> tuple[bool, str | None]:
+    query_comprovante = QSqlQuery()
+    query_comprovante.prepare(
+        """
+        SELECT caminho_comprovante
+        FROM atividade_complementar
+        WHERE ID_atividade = :id_atividade AND aluno_matricula = :matricula
+        """
+    )
+    query_comprovante.bindValue(":id_atividade", id_atividade)
+    query_comprovante.bindValue(":matricula", matricula)
+    if not query_comprovante.exec():
+        raise RuntimeError(
+            "Erro ao buscar certificado da atividade: "
+            f"{query_comprovante.lastError().text()}"
+        )
+    if not query_comprovante.next():
+        return False, None
+
+    caminho_comprovante = query_comprovante.value(0)
+    caminho = str(caminho_comprovante) if caminho_comprovante else None
+    query_comprovante.finish()
+
+    query = QSqlQuery()
+    query.prepare(
+        """
+        DELETE FROM atividade_complementar
+        WHERE ID_atividade = :id_atividade AND aluno_matricula = :matricula
+        """
+    )
+    query.bindValue(":id_atividade", id_atividade)
+    query.bindValue(":matricula", matricula)
+    if not query.exec():
+        raise RuntimeError(
+            f"Erro ao deletar atividade complementar: {query.lastError().text()}"
+        )
+    if query.numRowsAffected() != 1:
+        return False, None
+    return True, caminho
+
+
 def calcular_horas_validas(
     atividades: list[AtividadeAluno],
 ) -> dict[int, float]:
