@@ -5,7 +5,7 @@ from uuid import uuid4
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError, InvalidHashError
 from PyQt6.QtCore import QDate, QUrl, Qt  # type: ignore
-from PyQt6.QtGui import QDesktopServices, QIntValidator  # type: ignore
+from PyQt6.QtGui import QDesktopServices, QIntValidator, QPixmap  # type: ignore
 from PyQt6.QtSql import QSqlQuery, QSqlQueryModel  # type: ignore
 from PyQt6.QtWidgets import (  # type: ignore
     QAbstractItemView,
@@ -76,6 +76,22 @@ class MainWindow(QMainWindow):
         layout_card.setContentsMargins(28, 28, 28, 28)
         layout_card.setSpacing(14)
 
+        caminho_logo = Path(__file__).with_name("logo.png")
+        logo_pixmap = QPixmap(str(caminho_logo))
+        if logo_pixmap.isNull():
+            raise RuntimeError(f"Não foi possível carregar a logo da universidade: {caminho_logo}")
+
+        logo_universidade = QLabel()
+        logo_universidade.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        logo_universidade.setPixmap(
+            logo_pixmap.scaled(
+                300,
+                120,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+        )
+
         titulo_login = QLabel("Horas Complementares")
         titulo_login.setObjectName("tituloLogin")
         titulo_login.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -126,6 +142,7 @@ class MainWindow(QMainWindow):
         layout_botoes.addWidget(self.botao_registrar)
         layout_botoes.addWidget(self.botao_login)
 
+        layout_card.addWidget(logo_universidade)
         layout_card.addWidget(titulo_login)
         layout_card.addWidget(subtitulo_login)
         layout_card.addSpacing(6)
