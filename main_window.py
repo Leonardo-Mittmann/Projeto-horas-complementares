@@ -544,6 +544,19 @@ class MainWindow(QMainWindow):
             )
             return
 
+        horas_comprovadas = self.campo_horas_comprovadas.value()
+        try:
+            horas_a_aproveitar = db.estimar_horas_validas_atividade(
+                self.matricula_aluno,
+                int(tipo_atividade_id),
+                horas_comprovadas,
+            )
+        except RuntimeError as erro:
+            QMessageBox.critical(
+                self, "Erro ao Calcular Horas Válidas", str(erro)
+            )
+            return
+
         caminho_comprovante: Path | None = None
         if self.caminho_certificado_selecionado:
             arquivo_origem = Path(self.caminho_certificado_selecionado)
@@ -578,7 +591,7 @@ class MainWindow(QMainWindow):
                 matricula=self.matricula_aluno,
                 tipo_atividade_id=int(tipo_atividade_id),
                 nome_atividade=nome_atividade,
-                horas_comprovadas=self.campo_horas_comprovadas.value(),
+                horas_comprovadas=horas_comprovadas,
                 data_atividade=self.campo_data_atividade.date().toString(
                     Qt.DateFormat.ISODate
                 ),
@@ -611,7 +624,8 @@ class MainWindow(QMainWindow):
         QMessageBox.information(
             self,
             "Atividade Enviada",
-            "A atividade foi enviada e está aguardando análise da secretaria.",
+            "A atividade foi enviada e está aguardando análise da secretaria.\n"
+            f"Se aprovada, serão aproveitadas {horas_a_aproveitar:.2f} horas.",
         )
 
     def _sair_da_tela_aluno(self) -> None:

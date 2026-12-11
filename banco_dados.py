@@ -21,7 +21,7 @@ def obter_pasta_dados() -> Path:
 
 
 # Caminho padrão apontando para a pasta segura de dados
-CAMINHO_BANCO_PADRAO = str(obter_pasta_dados() / "banco.db")
+CAMINHO_BANCO_PADRAO = "banco.db"
 
 
 @dataclass(frozen=True)
@@ -390,6 +390,31 @@ def calcular_horas_validas(
         horas_por_atividade[atividade.id_atividade] = horas_validas
 
     return horas_por_atividade
+
+
+def estimar_horas_validas_atividade(
+    matricula: int,
+    tipo_atividade_id: int,
+    horas_comprovadas: float,
+) -> float:
+    tipos = {
+        id_tipo: (max_horas, porcentagem)
+        for id_tipo, _, max_horas, porcentagem in listar_tipos_atividade_com_detalhes()
+    }
+    if tipo_atividade_id not in tipos:
+        raise RuntimeError("O tipo de atividade selecionado não foi encontrado.")
+
+    max_horas, porcentagem = tipos[tipo_atividade_id]
+    atividades = listar_atividades_aluno(matricula)
+    horas_existentes_por_atividade = calcular_horas_validas(atividades)
+    horas_ja_aproveitadas = sum(
+        horas_existentes_por_atividade[atividade.id_atividade]
+        for atividade in atividades
+        if atividade.id_tipo_atividade == tipo_atividade_id
+    )
+    horas_proporcionais = max(0.0, horas_comprovadas * porcentagem / 100)
+    horas_restantes = max(0.0, max_horas - horas_ja_aproveitadas)
+    return round(min(horas_proporcionais, horas_restantes), 2)
 
 
 def registrar_atividade(
